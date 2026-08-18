@@ -1,0 +1,41 @@
+# Build
+bin/
+obj/
+out/
+publish/
+
+# User files
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+.vs/
+*.dbmdl
+*.jfm
+
+# Logs
+logs/
+*.log
+
+# Config (local whitelist/detection rules not committed, only examples)
+config/whitelist.json
+!config/whitelist.example.json
+config/detection-rules.json
+!config/detection-rules.example.json
+
+# NuGet
+*.nupkg
+**/packages/*
+!**/packages/build/
+!**/packages/repositories.config
+
+# Rider
+.idea/
+
+# VS Code
+.vscode/
+
+# OS
+Thumbs.db
+Desktop.ini

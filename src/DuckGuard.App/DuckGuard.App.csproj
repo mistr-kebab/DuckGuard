@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>DuckGuard</AssemblyName>
+    <RootNamespace>DuckGuard.App</RootNamespace>
+    <Version>0.1.0</Version>
+    <Authors>DuckGuard</Authors>
+    <Description>DuckGuard - BadUSB Defense Tray Application</Description>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DuckGuard.Core\DuckGuard.Core.csproj" />
+  </ItemGroup>
+
+  <!-- System.Management wird transitiv über Core referenziert, explizit für Tray-Direktnutzung optional -->
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="8.0.0" />
+  </ItemGroup>
+
+</Project>
