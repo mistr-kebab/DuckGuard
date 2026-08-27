@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "groupingWindowMs": 500,
+  "groupCompletionTimeoutMs": 2000,
+  "warningThreshold": 50,
+  "blockThreshold": 75,
+  "suspiciousComboWeight": 70,
+  "massStoragePlusHidWeight": 40,
+  "hidKeyboardAloneWeight": 20,
+  "randomizedVidPidWeight": 15,
+  "fastEnumerationWeight": 10,
+  "fastEnumerationThresholdMs": 200,
+  "keystrokeTimingWeight": 40,
+  "keystrokeWindowSeconds": 5,
+  "keystrokeMinSamples": 15
+}

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "learningMode": false,
+  "devices": [
+    {
+      "vid": "046D",
+      "pid": "C52B",
+      "name": "Logitech Unifying Receiver (Beispiel)",
+      "serial": null,
+      "addedAt": "2026-08-28T00:00:00",
+      "autoLearned": false
+    },
+    {
+      "vid": "0951",
+      "pid": "1666",
+      "name": "Kingston DataTraveler USB-Stick (Beispiel)",
+      "serial": null,
+      "addedAt": "2026-08-28T00:00:00",
+      "autoLearned": false
+    }
+  ]
+}
