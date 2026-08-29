@@ -4,6 +4,7 @@ using DuckGuard.Core.Blocking;
 using DuckGuard.Core.Config;
 using DuckGuard.Core.Detection;
 using DuckGuard.Core.Models;
+using Guna.UI2.WinForms;
 using Microsoft.Win32;
 
 namespace DuckGuard.App.Dashboard;
@@ -23,18 +24,14 @@ public sealed class DashboardForm : Form
     private readonly Panel _sidebar = new() { Dock = DockStyle.Left, Width = 200, BackColor = Color.FromArgb(30, 32, 47) };
     private readonly Panel _content = new() { Dock = DockStyle.Fill, BackColor = Color.FromArgb(245, 246, 250) };
     private readonly Dictionary<string, Panel> _pages = new();
-    private readonly Dictionary<string, Button> _navButtons = new();
+    private readonly Dictionary<string, Panel> _navButtons = new();
     private string _activePage = "";
 
-    // Blocked
-    private readonly DataGridView _blockedGrid = new() { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, SelectionMode = DataGridViewSelectionMode.FullRowSelect, BackgroundColor = Color.White, BorderStyle = BorderStyle.None, GridColor = Color.FromArgb(230, 230, 230), RowHeadersVisible = false, EnableHeadersVisualStyles = false, ColumnHeadersHeight = 36 };
-    private readonly DataGridView _suspiciousGrid = new() { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, SelectionMode = DataGridViewSelectionMode.FullRowSelect, BackgroundColor = Color.White, BorderStyle = BorderStyle.None, GridColor = Color.FromArgb(230, 230, 230), RowHeadersVisible = false, EnableHeadersVisualStyles = false, ColumnHeadersHeight = 32 };
-
-    // All devices
-    private readonly DataGridView _allDevicesGrid = new() { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, SelectionMode = DataGridViewSelectionMode.FullRowSelect, BackgroundColor = Color.White, BorderStyle = BorderStyle.None, GridColor = Color.FromArgb(230, 230, 230), RowHeadersVisible = false, EnableHeadersVisualStyles = false, ColumnHeadersHeight = 36, AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells };
-
-    // Whitelist
-    private readonly DataGridView _wlGrid = new() { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, SelectionMode = DataGridViewSelectionMode.FullRowSelect, BackgroundColor = Color.White, BorderStyle = BorderStyle.None, GridColor = Color.FromArgb(230, 230, 230), RowHeadersVisible = false, EnableHeadersVisualStyles = false, ColumnHeadersHeight = 36 };
+    // Grids — Guna2 styling, no native header, 36px rows, rounded container via parent Guna2Panel
+    private readonly Guna2DataGridView _blockedGrid = new() { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, SelectionMode = DataGridViewSelectionMode.FullRowSelect, BackgroundColor = AppColors.CardBg, BorderStyle = BorderStyle.None, GridColor = AppColors.GridLine, RowHeadersVisible = false, EnableHeadersVisualStyles = false, ColumnHeadersHeight = 36, RowTemplate = { Height = 36 } };
+    private readonly Guna2DataGridView _suspiciousGrid = new() { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, SelectionMode = DataGridViewSelectionMode.FullRowSelect, BackgroundColor = AppColors.CardBg, BorderStyle = BorderStyle.None, GridColor = AppColors.GridLine, RowHeadersVisible = false, EnableHeadersVisualStyles = false, ColumnHeadersHeight = 32, RowTemplate = { Height = 36 } };
+    private readonly Guna2DataGridView _allDevicesGrid = new() { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, SelectionMode = DataGridViewSelectionMode.FullRowSelect, BackgroundColor = AppColors.CardBg, BorderStyle = BorderStyle.None, GridColor = AppColors.GridLine, RowHeadersVisible = false, EnableHeadersVisualStyles = false, ColumnHeadersHeight = 36, AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells, RowTemplate = { Height = 38 } };
+    private readonly Guna2DataGridView _wlGrid = new() { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, SelectionMode = DataGridViewSelectionMode.FullRowSelect, BackgroundColor = AppColors.CardBg, BorderStyle = BorderStyle.None, GridColor = AppColors.GridLine, RowHeadersVisible = false, EnableHeadersVisualStyles = false, ColumnHeadersHeight = 36, RowTemplate = { Height = 36 } };
 
     // Settings
     private readonly NumericUpDown _numWarning = new() { Minimum = 1, Maximum = 98, Width = 90, Height = 28 };
@@ -42,12 +39,14 @@ public sealed class DashboardForm : Form
     private readonly Label _thresholdError = new() { ForeColor = Color.FromArgb(220, 53, 69), AutoSize = true, Visible = false, Font = new Font("Segoe UI", 8.5f) };
     private readonly CheckBox _chkAutostart = new() { Text = "Start with Windows", AutoSize = true, Font = new Font("Segoe UI", 9.5f) };
     private readonly CheckBox _chkLearning = new() { Text = "Learning mode — auto-whitelist new devices", AutoSize = true, Font = new Font("Segoe UI", 9.5f) };
+    private readonly ComboBox _cmbTheme = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160, Font = new Font("Segoe UI", 9f) };
 
     private const string AutostartValueName = "DuckGuard";
     private const string AutostartRegPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
     public DashboardForm(BlockedDeviceStore blockedStore, WhitelistConfig whitelist, string whitelistPath, DetectionRules rules, string rulesPath, DeviceBlocker blocker, UsbDeviceGrouper? grouper = null, SuspicionScorer? scorer = null, KeystrokeTimingAnalyzer? analyzer = null)
     {
+        AppTheme.Load();
         _blockedStore = blockedStore;
         _whitelist = whitelist;
         _whitelistPath = whitelistPath;
@@ -64,18 +63,29 @@ public sealed class DashboardForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         Icon = SystemIcons.Shield;
         MinimumSize = new Size(960, 560);
-        BackColor = Color.FromArgb(245, 246, 250);
+        BackColor = AppColors.Bg;
         Font = new Font("Segoe UI", 9f);
 
         BuildSidebar();
         BuildPages();
         StyleGrids();
+        ApplyTheme();
 
         Controls.Add(_content);
         Controls.Add(_sidebar);
 
         SelectTab("Blocked Devices");
         LoadAll();
+    }
+
+    private void ApplyTheme()
+    {
+        BackColor = AppColors.Bg;
+        _sidebar.BackColor = AppColors.SidebarBg;
+        _content.BackColor = AppColors.Bg;
+        // Grids will be restyled via StyleGrids on next refresh
+        StyleGrids();
+        Invalidate(true);
     }
 
     public void SelectTab(int index)
@@ -110,90 +120,118 @@ public sealed class DashboardForm : Form
 
     private void BuildSidebar()
     {
-        var header = new Panel { Height = 70, Dock = DockStyle.Top, BackColor = Color.FromArgb(30, 32, 47) };
-        var logo = new Label { Text = "🛡️  DuckGuard", Font = new Font("Segoe UI", 13f, FontStyle.Bold), ForeColor = Color.White, AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(20, 0, 0, 0) };
-        var sub = new Label { Text = "BadUSB Defense", Font = new Font("Segoe UI", 7.5f), ForeColor = Color.FromArgb(160, 170, 190), AutoSize = false, Dock = DockStyle.Bottom, Height = 18, Padding = new Padding(22, 0, 0, 0) };
-        header.Controls.Add(logo);
+        _sidebar.BackColor = AppColors.SidebarBg;
+        var header = new Panel { Height = 72, Dock = DockStyle.Top, BackColor = AppColors.SidebarBg, Padding = new Padding(0, 12, 0, 0) };
+        var logoRow = new Panel { Height = 32, Dock = DockStyle.Top, BackColor = AppColors.SidebarBg, Padding = new Padding(20, 0, 0, 0) };
+        var logoIcon = new Label { Text = "\uE73D", Font = GetFluentFont(14f, FontStyle.Bold), ForeColor = AppColors.Accent, AutoSize = false, Width = 22, Dock = DockStyle.Left, TextAlign = ContentAlignment.MiddleCenter };
+        var logo = new Label { Text = "DuckGuard", Font = new Font("Segoe UI Semibold", 13f, FontStyle.Bold), ForeColor = Color.White, AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 0, 0) };
+        logoRow.Controls.Add(logo);
+        logoRow.Controls.Add(logoIcon);
+        var sub = new Label { Text = "BadUSB Defense  •  Protected", Font = new Font("Segoe UI", 7f), ForeColor = AppColors.SidebarSubText, AutoSize = false, Dock = DockStyle.Top, Height = 16, Padding = new Padding(22, 0, 0, 0) };
         header.Controls.Add(sub);
+        header.Controls.Add(logoRow);
         _sidebar.Controls.Add(header);
 
-        var navPanel = new Panel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 12, 0, 0), BackColor = Color.FromArgb(30, 32, 47) };
+        var navPanel = new Panel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8, 12, 8, 0), BackColor = AppColors.SidebarBg };
         _sidebar.Controls.Add(navPanel);
 
-        // Navigation buttons with icons (Unicode)
-        AddNavButton(navPanel, "🛡️ Blocked Devices", "Blocked Devices");
-        AddNavButton(navPanel, "🔌 USB Devices", "USB Devices");
-        AddNavButton(navPanel, "✓  Whitelist", "Whitelist");
-        AddNavButton(navPanel, "⚙  Settings", "Settings");
-        AddNavButton(navPanel, "ℹ  About", "About");
+        // Unified Fluent icons (outline, same style) — Segoe Fluent Icons with MDL2 fallback
+        AddNavButton(navPanel, "\uE8D3", "Blocked Devices"); // Shield
+        AddNavButton(navPanel, "\uE88E", "USB Devices");     // USB / Devices
+        AddNavButton(navPanel, "\uE73D", "Whitelist");       // Check Shield
+        AddNavButton(navPanel, "\uE713", "Settings");        // Settings
+        AddNavButton(navPanel, "\uE946", "About");           // Info
 
-        var footer = new Panel { Dock = DockStyle.Bottom, Height = 50, BackColor = Color.FromArgb(30, 32, 47) };
+        var footer = new Panel { Dock = DockStyle.Bottom, Height = 48, BackColor = AppColors.SidebarBg, Padding = new Padding(0, 8, 0, 0) };
         var ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.5.0";
-        var verLabel = new Label { Text = $"v{ver}  •  Protected", Font = new Font("Segoe UI", 7.5f), ForeColor = Color.FromArgb(120, 140, 160), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter };
+        var verLabel = new Label { Text = $"v{ver}", Font = new Font("Segoe UI", 7f), ForeColor = Color.FromArgb(110, 120, 145), Dock = DockStyle.Top, TextAlign = ContentAlignment.MiddleCenter, AutoSize = false, Height = 16 };
+        var dot = new Label { Text = "● Protected • No key logging", Font = new Font("Segoe UI", 6.5f), ForeColor = Color.FromArgb(80, 190, 120), Dock = DockStyle.Top, TextAlign = ContentAlignment.MiddleCenter, AutoSize = false, Height = 14 };
+        footer.Controls.Add(dot);
         footer.Controls.Add(verLabel);
         _sidebar.Controls.Add(footer);
     }
 
-    private void AddNavButton(Panel parent, string text, string tag)
+    private Font GetFluentFont(float size, FontStyle style = FontStyle.Regular)
     {
-        var btn = new Button
+        // Segoe Fluent Icons preferred, fallback to Segoe MDL2 Assets (preinstalled on all Windows)
+        string[] candidates = { "Segoe Fluent Icons", "Segoe MDL2 Assets" };
+        foreach (var name in candidates)
         {
-            Text = text,
-            Tag = tag,
-            Dock = DockStyle.Top,
-            Height = 44,
-            FlatStyle = FlatStyle.Flat,
-            TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(20, 0, 0, 0),
-            Font = new Font("Segoe UI", 9.5f),
-            ForeColor = Color.FromArgb(190, 200, 220),
-            BackColor = Color.FromArgb(30, 32, 47),
-            FlatAppearance = { BorderSize = 0, MouseOverBackColor = Color.FromArgb(45, 48, 70), MouseDownBackColor = Color.FromArgb(55, 58, 85) },
-            Cursor = Cursors.Hand
-        };
-        btn.Click += (_, _) => SelectTab(tag);
-        // Insert at top order reversed, so add and then send to back to keep order
-        parent.Controls.Add(btn);
-        parent.Controls.SetChildIndex(btn, 0);
-        _navButtons[tag] = btn;
+            try { using var f = new Font(name, size, style); if (f.Name == name) return new Font(name, size, style); } catch { }
+        }
+        return new Font("Segoe UI", size, style);
     }
 
-    private void StyleNavButton(Button btn, bool active)
+    private void AddNavButton(Panel parent, string glyph, string tag)
     {
+        var row = new Panel { Height = 42, Dock = DockStyle.Top, BackColor = AppColors.SidebarBg, Padding = new Padding(4, 2, 4, 2), Cursor = Cursors.Hand };
+        var icon = new Label { Text = glyph, Font = GetFluentFont(18f), ForeColor = AppColors.SidebarText, AutoSize = false, Width = 36, Dock = DockStyle.Left, TextAlign = ContentAlignment.MiddleCenter };
+        var text = new Label { Text = tag, Font = new Font("Segoe UI", 9.5f), ForeColor = AppColors.SidebarText, AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(2, 0, 0, 0) };
+        EventHandler click = (_, _) => SelectTab(tag);
+        row.Click += click; icon.Click += click; text.Click += click;
+        row.Controls.Add(text);
+        row.Controls.Add(icon);
+        row.MouseEnter += (_, _) => { if (_activePage != tag) row.BackColor = AppColors.SidebarHover; };
+        row.MouseLeave += (_, _) => { if (_activePage != tag) row.BackColor = AppColors.SidebarBg; };
+        parent.Controls.Add(row);
+        parent.Controls.SetChildIndex(row, 0);
+        _navButtons[tag] = row;
+        // Store icon/text for quick access via Tag
+        row.Tag = Tuple.Create(tag, icon, text);
+    }
+
+    private void StyleNavButton(Panel row, bool active)
+    {
+        if (row.Tag is not Tuple<string, Label, Label> t) return;
+        var icon = t.Item2; var text = t.Item3;
         if (active)
         {
-            btn.BackColor = Color.FromArgb(65, 70, 110);
-            btn.ForeColor = Color.White;
-            btn.FlatAppearance.BorderSize = 0;
-            // Left accent
-            btn.Padding = new Padding(16, 0, 0, 0);
+            row.BackColor = AppColors.SidebarActive;
+            icon.ForeColor = Color.White;
+            text.ForeColor = Color.White;
+            text.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
         }
         else
         {
-            btn.BackColor = Color.FromArgb(30, 32, 47);
-            btn.ForeColor = Color.FromArgb(190, 200, 220);
-            btn.Padding = new Padding(20, 0, 0, 0);
+            row.BackColor = AppColors.SidebarBg;
+            icon.ForeColor = AppColors.SidebarText;
+            text.ForeColor = AppColors.SidebarText;
+            text.Font = new Font("Segoe UI", 9.5f);
         }
     }
 
+    // Legacy overload for old Button-based calls (kept for compatibility, not used)
+    private void StyleNavButton(Button btn, bool active) { }
+
     private void StyleGrids()
     {
-        foreach (var g in new[] { _blockedGrid, _suspiciousGrid, _allDevicesGrid, _wlGrid })
+        foreach (Guna2DataGridView g in new[] { _blockedGrid, _suspiciousGrid, _allDevicesGrid, _wlGrid })
         {
-            g.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(240, 241, 245);
-            g.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(70, 80, 100);
+            g.ThemeStyle.HeaderStyle.BackColor = AppColors.GridHeaderBg;
+            g.ThemeStyle.HeaderStyle.ForeColor = AppColors.GridHeaderFg;
+            g.ThemeStyle.HeaderStyle.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+            g.ThemeStyle.HeaderStyle.Height = 36;
+            g.ThemeStyle.HeaderStyle.BorderStyle = DataGridViewHeaderBorderStyle.None;
+            g.ThemeStyle.RowsStyle.BackColor = AppColors.CardBg;
+            g.ThemeStyle.RowsStyle.ForeColor = AppColors.TextPrimary;
+            g.ThemeStyle.RowsStyle.Font = new Font("Segoe UI", 9f);
+            g.ThemeStyle.RowsStyle.SelectionBackColor = AppColors.GridSelectionBg;
+            g.ThemeStyle.RowsStyle.SelectionForeColor = AppColors.GridSelectionFg;
+            g.ThemeStyle.AlternatingRowsStyle.BackColor = AppColors.GridAltRow;
+            g.ThemeStyle.GridColor = AppColors.GridLine;
+            g.AlternatingRowsDefaultCellStyle.BackColor = AppColors.GridAltRow;
+            g.ColumnHeadersDefaultCellStyle.BackColor = AppColors.GridHeaderBg;
+            g.ColumnHeadersDefaultCellStyle.ForeColor = AppColors.GridHeaderFg;
             g.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
             g.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
             g.DefaultCellStyle.Font = new Font("Segoe UI", 9f);
-            g.DefaultCellStyle.ForeColor = Color.FromArgb(45, 50, 70);
-            g.DefaultCellStyle.SelectionBackColor = Color.FromArgb(230, 235, 255);
-            g.DefaultCellStyle.SelectionForeColor = Color.FromArgb(30, 32, 47);
-            g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(250, 251, 253);
+            g.DefaultCellStyle.ForeColor = AppColors.TextPrimary;
+            g.DefaultCellStyle.SelectionBackColor = AppColors.GridSelectionBg;
+            g.DefaultCellStyle.SelectionForeColor = AppColors.GridSelectionFg;
             g.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-            g.RowTemplate.Height = 32;
+            g.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+            g.EnableHeadersVisualStyles = false;
         }
-        _allDevicesGrid.RowTemplate.Height = 42;
-        _allDevicesGrid.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
     }
 
     private void BuildPages()
@@ -218,10 +256,9 @@ public sealed class DashboardForm : Form
         var title = new Label { Text = "Security Overview", Font = new Font("Segoe UI", 16f, FontStyle.Bold), ForeColor = Color.FromArgb(30, 32, 47), AutoSize = true, Dock = DockStyle.Top };
         var subtitle = new Label { Text = "Blocked devices stay disabled after reboot. Suspicious devices can be blocked manually.", Font = new Font("Segoe UI", 8.5f), ForeColor = Color.FromArgb(110, 120, 140), AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(0, 4, 0, 12) };
 
-        // Card for blocked
-        var cardBlocked = CreateCard("🛡️  Blocked devices (persisted)", _blockedGrid, out var footerBlocked);
-        var btnRefresh = new Button { Text = "↻ Refresh", AutoSize = true, FlatStyle = FlatStyle.Flat, BackColor = Color.White, ForeColor = Color.FromArgb(70, 80, 110), Padding = new Padding(12, 4, 12, 4) };
-        btnRefresh.FlatAppearance.BorderColor = Color.FromArgb(220, 220, 230);
+        var cardBlocked = CreateCard("Blocked devices (persisted)", _blockedGrid, out var footerBlocked);
+        var btnRefresh = new Guna2Button { Text = "↻ Refresh", AutoSize = true, BorderRadius = 6, FillColor = AppColors.CardBg, ForeColor = AppColors.TextPrimary, BorderColor = AppColors.CardBorder, BorderThickness = 1, Padding = new Padding(8, 2, 8, 2), Font = new Font("Segoe UI", 8.5f) };
+        btnRefresh.HoverState.FillColor = Color.FromArgb(245, 246, 255);
         btnRefresh.Click += (_, _) => { RefreshBlocked(); RefreshSuspicious(); RefreshAllDevices(); };
         footerBlocked.Controls.Add(btnRefresh);
 
@@ -297,8 +334,8 @@ public sealed class DashboardForm : Form
                 e.CellStyle.ForeColor = Color.FromArgb(180, 60, 0);
             }
         };
-        var btnRefreshAll = new Button { Text = "↻ Refresh", AutoSize = true, FlatStyle = FlatStyle.Flat, BackColor = Color.White, ForeColor = Color.FromArgb(70, 80, 110), Padding = new Padding(12, 4, 12, 4) };
-        btnRefreshAll.FlatAppearance.BorderColor = Color.FromArgb(220, 220, 230);
+        var btnRefreshAll = new Guna2Button { Text = "↻ Refresh", AutoSize = true, BorderRadius = 6, FillColor = AppColors.CardBg, ForeColor = AppColors.TextPrimary, BorderColor = AppColors.CardBorder, BorderThickness = 1, Padding = new Padding(8, 2, 8, 2), Font = new Font("Segoe UI", 8.5f) };
+        btnRefreshAll.HoverState.FillColor = Color.FromArgb(245, 246, 255);
         btnRefreshAll.Click += (_, _) => RefreshAllDevices();
         var lblInfo = new Label { Text = "Grouped by ContainerId / Port — one row per physical device, no duplicate MI_xx rows.", AutoSize = true, ForeColor = Color.FromArgb(120, 130, 150), Font = new Font("Segoe UI", 8f), Padding = new Padding(8, 6, 0, 0) };
         footer.Controls.Add(btnRefreshAll);
@@ -328,10 +365,10 @@ public sealed class DashboardForm : Form
         _wlGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Serial", HeaderText = "Serial", FillWeight = 18 });
         _wlGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "AddedAt", HeaderText = "Added", FillWeight = 16 });
         _wlGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Auto", HeaderText = "Auto", FillWeight = 8 });
-        var btnAdd = new Button { Text = "+ Add...", AutoSize = true, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(65, 105, 255), ForeColor = Color.White, Padding = new Padding(14, 4, 14, 4) };
-        btnAdd.FlatAppearance.BorderSize = 0;
-        var btnRemove = new Button { Text = "Remove selected", AutoSize = true, FlatStyle = FlatStyle.Flat, BackColor = Color.White, ForeColor = Color.FromArgb(70, 80, 110), Padding = new Padding(12, 4, 12, 4) };
-        btnRemove.FlatAppearance.BorderColor = Color.FromArgb(220, 220, 230);
+        var btnAdd = new Guna2Button { Text = "+ Add...", AutoSize = true, BorderRadius = 6, FillColor = AppColors.Accent, ForeColor = Color.White, Padding = new Padding(10, 2, 10, 2), Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
+        btnAdd.HoverState.FillColor = AppColors.AccentHover;
+        var btnRemove = new Guna2Button { Text = "Remove selected", AutoSize = true, BorderRadius = 6, FillColor = AppColors.CardBg, ForeColor = AppColors.TextPrimary, BorderColor = AppColors.CardBorder, BorderThickness = 1, Padding = new Padding(10, 2, 10, 2), Font = new Font("Segoe UI", 8.5f) };
+        btnRemove.HoverState.FillColor = Color.FromArgb(245, 246, 255);
         footer.Controls.Add(btnAdd);
         footer.Controls.Add(btnRemove);
         btnAdd.Click += OnWhitelistAdd;
@@ -350,40 +387,55 @@ public sealed class DashboardForm : Form
 
     private Panel CreateSettingsPage()
     {
-        var page = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20), AutoScroll = true };
-        var title = new Label { Text = "Settings", Font = new Font("Segoe UI", 16f, FontStyle.Bold), ForeColor = Color.FromArgb(30, 32, 47), AutoSize = true, Dock = DockStyle.Top };
-        var subtitle = new Label { Text = "Tune detection and startup behavior. Changes apply to next scoring.", Font = new Font("Segoe UI", 8.5f), ForeColor = Color.FromArgb(110, 120, 140), AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(0, 4, 0, 16) };
+        var page = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20), AutoScroll = true, BackColor = AppColors.Bg };
+        var title = new Label { Text = "Settings", Font = new Font("Segoe UI Semibold", 16f, FontStyle.Bold), ForeColor = AppColors.TextPrimary, AutoSize = true, Dock = DockStyle.Top };
+        var subtitle = new Label { Text = "Tune detection and startup behavior. Changes apply to next scoring.", Font = new Font("Segoe UI", 9f), ForeColor = AppColors.TextSecondary, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(0, 4, 0, 16) };
 
         var cardThresh = CreateSettingsCard("Scoring thresholds");
         var grid = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(16) };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        grid.Controls.Add(new Label { Text = "Warning threshold:", AutoSize = true, Anchor = AnchorStyles.Left, Font = new Font("Segoe UI", 9f) }, 0, 0);
+        grid.Controls.Add(new Label { Text = "Warning threshold:", AutoSize = true, Anchor = AnchorStyles.Left, Font = new Font("Segoe UI", 9f), ForeColor = AppColors.TextPrimary }, 0, 0);
         grid.Controls.Add(_numWarning, 1, 0);
         grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        grid.Controls.Add(new Label { Text = "Block threshold:", AutoSize = true, Anchor = AnchorStyles.Left, Font = new Font("Segoe UI", 9f) }, 0, 1);
+        grid.Controls.Add(new Label { Text = "Block threshold:", AutoSize = true, Anchor = AnchorStyles.Left, Font = new Font("Segoe UI", 9f), ForeColor = AppColors.TextPrimary }, 0, 1);
         grid.Controls.Add(_numBlock, 1, 1);
         grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         grid.Controls.Add(_thresholdError, 0, 2);
         grid.SetColumnSpan(_thresholdError, 2);
         grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var btnSave = new Button { Text = "Save thresholds", AutoSize = true, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(65, 105, 255), ForeColor = Color.White, Padding = new Padding(14, 4, 14, 4), Margin = new Padding(0, 8, 0, 0) };
-        btnSave.FlatAppearance.BorderSize = 0;
+        var btnSave = new Guna2Button { Text = "Save thresholds", AutoSize = true, BorderRadius = 6, FillColor = AppColors.Accent, ForeColor = Color.White, Padding = new Padding(14, 4, 14, 4), Margin = new Padding(0, 8, 0, 0), Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
+        btnSave.HoverState.FillColor = AppColors.AccentHover;
         btnSave.Click += OnSaveThresholds;
         grid.Controls.Add(btnSave, 0, 3);
         grid.SetColumnSpan(btnSave, 2);
         cardThresh.Controls.Add(grid);
+
+        var cardAppearance = CreateSettingsCard("Appearance");
+        var flowTheme = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(16), WrapContents = false, FlowDirection = FlowDirection.LeftToRight };
+        flowTheme.Controls.Add(new Label { Text = "Theme:", AutoSize = true, Anchor = AnchorStyles.Left, Font = new Font("Segoe UI", 9f), ForeColor = AppColors.TextPrimary, Padding = new Padding(0, 6, 8, 0) });
+        _cmbTheme.Items.Clear();
+        _cmbTheme.Items.AddRange(new object[] { "Light", "Dark", "System" });
+        _cmbTheme.SelectedItem = AppTheme.Current.ToString();
+        _cmbTheme.SelectedIndexChanged += OnThemeChanged;
+        flowTheme.Controls.Add(_cmbTheme);
+        var lblThemeInfo = new Label { Text = "System uses Windows personalization (AppsUseLightTheme).", AutoSize = true, ForeColor = AppColors.TextSecondary, Font = new Font("Segoe UI", 8f), Padding = new Padding(12, 7, 0, 0) };
+        flowTheme.Controls.Add(lblThemeInfo);
+        cardAppearance.Controls.Add(flowTheme);
 
         var cardStartup = CreateSettingsCard("System");
         var flow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, Padding = new Padding(16), WrapContents = false };
         flow.Controls.Add(_chkAutostart);
         flow.Controls.Add(_chkLearning);
         _chkAutostart.Font = new Font("Segoe UI", 9.5f);
+        _chkAutostart.ForeColor = AppColors.TextPrimary;
         _chkLearning.Font = new Font("Segoe UI", 9.5f);
+        _chkLearning.ForeColor = AppColors.TextPrimary;
         cardStartup.Controls.Add(flow);
 
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 4, ColumnCount = 1, AutoSize = true };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 5, ColumnCount = 1, AutoSize = true };
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -391,28 +443,41 @@ public sealed class DashboardForm : Form
         layout.Controls.Add(title, 0, 0);
         layout.Controls.Add(subtitle, 0, 1);
         layout.Controls.Add(cardThresh, 0, 2);
-        layout.Controls.Add(cardStartup, 0, 3);
+        layout.Controls.Add(cardAppearance, 0, 3);
+        layout.Controls.Add(cardStartup, 0, 4);
         page.Controls.Add(layout);
         return page;
     }
 
-    private Panel CreateSettingsCard(string title)
+    private void OnThemeChanged(object? sender, EventArgs e)
     {
-        var card = new Panel { BackColor = Color.White, Padding = new Padding(1), Margin = new Padding(0, 0, 0, 16), Dock = DockStyle.Top, AutoSize = true };
-        card.Paint += (s, e) => { using var pen = new Pen(Color.FromArgb(230, 232, 240)); e.Graphics.DrawRectangle(pen, 0, 0, card.Width - 1, card.Height - 1); };
-        var lbl = new Label { Text = title, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), ForeColor = Color.FromArgb(50, 60, 80), Dock = DockStyle.Top, Padding = new Padding(16, 12, 0, 8), AutoSize = true };
+        if (_cmbTheme.SelectedItem is string s && Enum.TryParse<AppThemeMode>(s, true, out var mode))
+        {
+            AppTheme.Save(mode);
+            ApplyTheme();
+            // Update colors that depend on AppColors
+            Invalidate(true);
+            RefreshBlocked();
+            RefreshSuspicious();
+            RefreshAllDevices();
+        }
+    }
+
+    private Guna2Panel CreateSettingsCard(string title)
+    {
+        var card = new Guna2Panel { FillColor = AppColors.CardBg, BorderColor = AppColors.CardBorder, BorderThickness = 1, BorderRadius = 8, Padding = new Padding(1), Margin = new Padding(0, 0, 0, 16), Dock = DockStyle.Top, AutoSize = true, ShadowDecoration = { Enabled = true, Shadow = new Padding(2), Color = Color.FromArgb(20, 0, 0, 0), Depth = 4 } };
+        var lbl = new Label { Text = title, Font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold), ForeColor = AppColors.TextPrimary, Dock = DockStyle.Top, Padding = new Padding(16, 12, 0, 8), AutoSize = true };
         card.Controls.Add(lbl);
         return card;
     }
 
-    private Panel CreateCard(string title, DataGridView grid, out FlowLayoutPanel footer)
+    private Guna2Panel CreateCard(string title, DataGridView grid, out FlowLayoutPanel footer)
     {
-        var card = new Panel { BackColor = Color.White, Dock = DockStyle.Fill, Padding = new Padding(1), Margin = new Padding(0, 0, 0, 12) };
-        card.Paint += (s, e) => { using var pen = new Pen(Color.FromArgb(230, 232, 240)); e.Graphics.DrawRectangle(pen, 0, 0, card.Width - 1, card.Height - 1); };
-        var header = new Panel { Dock = DockStyle.Top, Height = 36, BackColor = Color.FromArgb(250, 251, 253), Padding = new Padding(12, 0, 0, 0) };
-        var lbl = new Label { Text = title, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), ForeColor = Color.FromArgb(60, 70, 90), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+        var card = new Guna2Panel { FillColor = AppColors.CardBg, BorderColor = AppColors.CardBorder, BorderThickness = 1, BorderRadius = 8, Dock = DockStyle.Fill, Padding = new Padding(1), Margin = new Padding(0, 0, 0, 12), ShadowDecoration = { Enabled = true, Shadow = new Padding(2), Color = Color.FromArgb(20, 0, 0, 0), Depth = 6 } };
+        var header = new Panel { Dock = DockStyle.Top, Height = 36, BackColor = AppColors.CardHeaderBg, Padding = new Padding(12, 0, 0, 0) };
+        var lbl = new Label { Text = title, Font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold), ForeColor = AppColors.TextPrimary, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
         header.Controls.Add(lbl);
-        footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44, BackColor = Color.White, Padding = new Padding(8), FlowDirection = FlowDirection.LeftToRight };
+        footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44, BackColor = AppColors.CardBg, Padding = new Padding(8), FlowDirection = FlowDirection.LeftToRight };
         card.Controls.Add(grid);
         card.Controls.Add(footer);
         card.Controls.Add(header);
@@ -421,30 +486,30 @@ public sealed class DashboardForm : Form
 
     private Panel CreateAboutPage()
     {
-        var page = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20), AutoScroll = true, BackColor = Color.FromArgb(245, 246, 250) };
-        var card = new Panel { BackColor = Color.White, Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(24), Margin = new Padding(0, 0, 0, 16) };
-        card.Paint += (s, e) => { using var pen = new Pen(Color.FromArgb(230, 232, 240)); e.Graphics.DrawRectangle(pen, 0, 0, card.Width - 1, card.Height - 1); };
+        var page = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20), AutoScroll = true, BackColor = AppColors.Bg };
+        var card = new Guna2Panel { FillColor = AppColors.CardBg, BorderColor = AppColors.CardBorder, BorderThickness = 1, BorderRadius = 8, Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(24), Margin = new Padding(0, 0, 0, 16), ShadowDecoration = { Enabled = true, Depth = 4, Color = Color.FromArgb(20, 0, 0, 0) } };
         var title = new Label { Text = "DuckGuard — BadUSB Defense", Font = new Font("Segoe UI", 14f, FontStyle.Bold), ForeColor = Color.FromArgb(30, 32, 47), AutoSize = true, Dock = DockStyle.Top };
         var desc = new Label { Text = "DuckGuard monitors USB devices in real time, groups composite interfaces by physical port (ContainerId / BaseLocationPath), and scores them for BadUSB patterns:\n• Mass Storage + HID Keyboard on same device\n• Randomized VID/PID\n• Fast enumeration\n• Keystroke timing (low variance = injection)\n\nSuspicious devices are disabled at driver level (CM_Disable_DevNode) for all sibling interfaces.", AutoSize = true, Dock = DockStyle.Top, MaximumSize = new Size(860, 0), Padding = new Padding(0, 12, 0, 0), ForeColor = Color.FromArgb(70, 80, 100), Font = new Font("Segoe UI", 9f) };
         var ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.5.0";
         var verLabel = new Label { Text = $"Version {ver}  •  Protected •  No key content ever logged", AutoSize = true, Dock = DockStyle.Top, ForeColor = Color.Gray, Font = new Font("Segoe UI", 8.5f), Padding = new Padding(0, 12, 0, 0) };
         var btnPanel = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 16, 0, 0) };
-        var btnGitHub = new Button { Text = "★  View on GitHub", AutoSize = true, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(30, 32, 47), ForeColor = Color.White, Padding = new Padding(16, 6, 16, 6) };
-        btnGitHub.FlatAppearance.BorderSize = 0;
+        var btnGitHub = new Guna2Button { Text = "★  View on GitHub", AutoSize = true, BorderRadius = 6, FillColor = AppColors.SidebarBg, ForeColor = Color.White, Padding = new Padding(14, 4, 14, 4), Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
+        btnGitHub.HoverState.FillColor = Color.FromArgb(45, 48, 70);
         btnGitHub.Click += (_, _) => { try { Process.Start(new ProcessStartInfo("https://github.com/mistr-kebab/DuckGuard") { UseShellExecute = true }); } catch { } };
         btnPanel.Controls.Add(btnGitHub);
-        // Hidden Discord (future)
-        var discordPanel = new Panel { Visible = false, Height = 40, Dock = DockStyle.Top };
-        var discordLabel = new Label { Text = "Join our Discord (coming soon)", AutoSize = true, Location = new Point(0, 10) };
-        var discordBtn = new Button { Text = "Discord", AutoSize = true, Location = new Point(200, 5), Enabled = false };
-        discordPanel.Controls.Add(discordLabel);
-        discordPanel.Controls.Add(discordBtn);
+        var discordPanel = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 12, 0, 0), FlowDirection = FlowDirection.LeftToRight };
+        var btnDiscord = new Guna2Button { Text = "💬  Discord — @mistr_kebab", AutoSize = true, BorderRadius = 6, FillColor = Color.FromArgb(88, 101, 242), ForeColor = Color.White, Padding = new Padding(14, 4, 14, 4), Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
+        btnDiscord.HoverState.FillColor = Color.FromArgb(71, 82, 196);
+        btnDiscord.Click += (_, _) => { try { Process.Start(new ProcessStartInfo("https://discord.com/users/1366501281337839777") { UseShellExecute = true }); } catch { } };
+        discordPanel.Controls.Add(btnDiscord);
+        var lblDiscordHint = new Label { Text = "DM for support / false positives", AutoSize = true, ForeColor = AppColors.TextSecondary, Font = new Font("Segoe UI", 8f), Padding = new Padding(8, 7, 0, 0) };
+        discordPanel.Controls.Add(lblDiscordHint);
+        card.Controls.Add(discordPanel);
         card.Controls.Add(btnPanel);
         card.Controls.Add(verLabel);
         card.Controls.Add(desc);
         card.Controls.Add(title);
         page.Controls.Add(card);
-        page.Controls.Add(discordPanel);
         return page;
     }
 

@@ -21,6 +21,7 @@
 
   <!-- System.Management wird transitiv über Core referenziert, explizit für Tray-Direktnutzung optional -->
   <ItemGroup>
+    <PackageReference Include="Guna.UI2.WinForms" Version="2.0.4.4" />
     <PackageReference Include="System.Management" Version="8.0.0" />
   </ItemGroup>
 
